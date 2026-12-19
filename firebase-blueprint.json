@@ -1,0 +1,474 @@
+{
+  "entities": {
+    "Institution": {
+      "title": "Institution",
+      "description": "Institution-wide configuration and academic scheme settings.",
+      "type": "object",
+      "properties": {
+        "institutionId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "shortName": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "location": { "type": "string", "maxLength": 160 },
+        "academicScheme": { "type": "string", "maxLength": 80 },
+        "allowedBranches": { "type": "array", "maxLength": 10 },
+        "allowTeacherRegistration": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["institutionId", "name", "academicScheme", "updatedAt"]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Trusted institution administrators.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "provisionedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Non-PII user academic profile and role status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["student", "teacher", "admin"] },
+        "approvalStatus": { "type": "string", "enum": ["active", "pending", "rejected", "suspended"] },
+        "branch": { "type": "string", "enum": ["AI/ML", "CSE-A", "CSE-B"] },
+        "usn": { "type": "string", "maxLength": 32 },
+        "division": { "type": "string", "maxLength": 80 },
+        "college": { "type": "string", "maxLength": 160 },
+        "activeSemester": { "type": "number" },
+        "dailyGoalMinutes": { "type": "number" },
+        "institutionId": { "type": "string", "maxLength": 64 },
+        "migrationCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "approvalStatus", "branch", "activeSemester", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII and notification preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "emailVerified": { "type": "boolean" },
+        "notificationPreferences": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "TeacherApplication": {
+      "title": "TeacherApplication",
+      "description": "Teacher onboarding request awaiting administrator approval.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "designation": { "type": "string", "maxLength": 100 },
+        "employeeId": { "type": "string", "maxLength": 64 },
+        "requestedBranches": { "type": "array", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewNotes": { "type": "string", "maxLength": 500 },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "department", "status", "createdAt", "updatedAt"]
+    },
+    "UserAcademicRecord": {
+      "title": "UserAcademicRecord",
+      "description": "Structured personal academic progress, doubts, exam goals, timetable, and streaks.",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "enum": ["progress", "doubts", "examGoals", "timetable", "timetableImages", "streak", "sgpa", "enrolledClassrooms"] },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recordId", "uid", "payload", "updatedAt"]
+    },
+    "UserBackup": {
+      "title": "UserBackup",
+      "description": "Recoverable pre-migration localStorage backup snapshot.",
+      "type": "object",
+      "properties": {
+        "backupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "source": { "type": "string", "maxLength": 64 },
+        "snapshot": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["backupId", "uid", "source", "snapshot", "createdAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app notification record.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["announcement", "assignment", "deadline", "feedback", "material", "reminder", "system"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "classroomId": { "type": "string", "maxLength": 128 },
+        "linkTab": { "type": "string", "maxLength": 64 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "uid", "type", "title", "body", "read", "createdAt"]
+    },
+    "UserDevice": {
+      "title": "UserDevice",
+      "description": "Registered FCM browser push token for user notifications.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "token": { "type": "string", "minLength": 10, "maxLength": 512 },
+        "browserLabel": { "type": "string", "maxLength": 120 },
+        "pushEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deviceId", "uid", "token", "pushEnabled", "createdAt", "updatedAt"]
+    },
+    "SyllabusTemplate": {
+      "title": "SyllabusTemplate",
+      "description": "Configurable VTU or institution syllabus structure.",
+      "type": "object",
+      "properties": {
+        "schemeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "semester": { "type": "number" },
+        "subjects": { "type": "array", "maxLength": 20 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schemeId", "name", "semester", "subjects", "updatedAt"]
+    },
+    "ClassroomInvite": {
+      "title": "ClassroomInvite",
+      "description": "Join code lookup index mapping code to classroomId.",
+      "type": "object",
+      "properties": {
+        "joinCode": { "type": "string", "minLength": 4, "maxLength": 20, "pattern": "^[A-Z0-9_\\-]+$" },
+        "classroomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classroomName": { "type": "string", "maxLength": 160 },
+        "subjectName": { "type": "string", "maxLength": 160 },
+        "section": { "type": "string", "maxLength": 40 },
+        "semester": { "type": "number" },
+        "teacherUid": { "type": "string", "maxLength": 128 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["joinCode", "classroomId", "teacherUid", "isActive", "createdAt"]
+    },
+    "Classroom": {
+      "title": "Classroom",
+      "description": "Academic classroom managed by an approved teacher and institution admin.",
+      "type": "object",
+      "properties": {
+        "classroomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "institutionId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "subjectCode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "subjectName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "semester": { "type": "number" },
+        "section": { "type": "string", "enum": ["AI/ML", "CSE-A", "CSE-B"] },
+        "teacherUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 120 },
+        "joinCode": { "type": "string", "minLength": 4, "maxLength": 20, "pattern": "^[A-Z0-9_\\-]+$" },
+        "description": { "type": "string", "maxLength": 1000 },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classroomId", "name", "subjectCode", "subjectName", "semester", "section", "teacherUid", "joinCode", "archived", "createdAt", "updatedAt"]
+    },
+    "ClassroomMember": {
+      "title": "ClassroomMember",
+      "description": "Membership record inside a classroom.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classroomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "usn": { "type": "string", "maxLength": 32 },
+        "role": { "type": "string", "enum": ["teacher", "student"] },
+        "status": { "type": "string", "enum": ["active", "removed"] },
+        "joinCode": { "type": "string", "maxLength": 20 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "classroomId", "displayName", "role", "status", "joinedAt"]
+    },
+    "ClassroomAnnouncement": {
+      "title": "ClassroomAnnouncement",
+      "description": "Real-time announcement posted by the classroom teacher.",
+      "type": "object",
+      "properties": {
+        "announcementId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classroomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "attachments": { "type": "array", "maxLength": 5 },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["announcementId", "classroomId", "authorUid", "authorName", "title", "body", "createdAt", "updatedAt"]
+    },
+    "ClassroomAssignment": {
+      "title": "ClassroomAssignment",
+      "description": "Assignment created by classroom teacher with deadline and attachments.",
+      "type": "object",
+      "properties": {
+        "assignmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classroomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "instructions": { "type": "string", "maxLength": 5000 },
+        "dueAt": { "type": "string", "maxLength": 40 },
+        "maxMarks": { "type": "number" },
+        "attachments": { "type": "array", "maxLength": 5 },
+        "status": { "type": "string", "enum": ["active", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assignmentId", "classroomId", "authorUid", "authorName", "title", "dueAt", "maxMarks", "status", "createdAt", "updatedAt"]
+    },
+    "AssignmentSubmission": {
+      "title": "AssignmentSubmission",
+      "description": "Student assignment submission owned by uid and gradable by classroom teacher.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classroomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "studentUsn": { "type": "string", "maxLength": 32 },
+        "submissionText": { "type": "string", "maxLength": 5000 },
+        "attachments": { "type": "array", "maxLength": 5 },
+        "status": { "type": "string", "enum": ["submitted", "resubmitted", "graded"] },
+        "marks": { "type": "number" },
+        "feedback": { "type": "string", "maxLength": 2000 },
+        "gradedByUid": { "type": "string", "maxLength": 128 },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "classroomId", "assignmentId", "studentName", "status", "submittedAt", "updatedAt"]
+    },
+    "ClassroomMaterial": {
+      "title": "ClassroomMaterial",
+      "description": "Study material document or reference link published by a teacher.",
+      "type": "object",
+      "properties": {
+        "materialId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classroomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "materialType": { "type": "string", "enum": ["document", "link", "notes"] },
+        "url": { "type": "string", "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "moduleTag": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["materialId", "classroomId", "authorUid", "authorName", "title", "materialType", "createdAt", "updatedAt"]
+    },
+    "ClassroomDiscussion": {
+      "title": "ClassroomDiscussion",
+      "description": "Classroom discussion message posted by an active member.",
+      "type": "object",
+      "properties": {
+        "discussionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classroomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "authorRole": { "type": "string", "enum": ["teacher", "student", "admin"] },
+        "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["discussionId", "classroomId", "authorUid", "authorName", "authorRole", "message", "createdAt"]
+    },
+    "TeachingLog": {
+      "title": "TeachingLog",
+      "description": "Daily teaching progress log recorded by classroom teacher.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classroomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "subjectName": { "type": "string", "maxLength": 160 },
+        "moduleTitle": { "type": "string", "maxLength": 160 },
+        "topicTaught": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "dateTaught": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "classroomId", "authorUid", "authorName", "subjectName", "moduleTitle", "topicTaught", "dateTaught", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Institution administrator activity audit log.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "maxLength": 64 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "actorUid", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "NotificationLog": {
+      "title": "NotificationLog",
+      "description": "Notification dispatch, retry status, and error log.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "classroomId": { "type": "string", "maxLength": 128 },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 64 },
+        "channel": { "type": "string", "enum": ["in_app", "push", "email"] },
+        "status": { "type": "string", "enum": ["queued", "sent", "failed", "skipped"] },
+        "attempts": { "type": "number" },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "dedupeKey": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "actorUid", "type", "channel", "status", "attempts", "createdAt", "updatedAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "Student/teacher reported content flagged for admin review.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "classroomId": { "type": "string", "maxLength": 128 },
+        "targetType": { "type": "string", "maxLength": 64 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "reporterUid", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/institutions/{institutionId}": {
+      "schema": { "$ref": "#/entities/Institution" },
+      "description": "Institution settings and configurable scheme metadata."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Trusted admin UID registry."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Non-PII user profile, role, and approval status."
+    },
+    "/users/{uid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated user PII (email, phone) and notification preferences."
+    },
+    "/users/{uid}/academic/{recordId}": {
+      "schema": { "$ref": "#/entities/UserAcademicRecord" },
+      "description": "Student syllabus progress, doubts, exam goals, timetable, and streaks."
+    },
+    "/users/{uid}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/UserBackup" },
+      "description": "Recoverable pre-migration localStorage snapshots."
+    },
+    "/users/{uid}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "In-app notifications per user."
+    },
+    "/users/{uid}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/UserDevice" },
+      "description": "FCM push device token records."
+    },
+    "/teacherApplications/{uid}": {
+      "schema": { "$ref": "#/entities/TeacherApplication" },
+      "description": "Pending and reviewed teacher registration applications."
+    },
+    "/syllabusTemplates/{schemeId}": {
+      "schema": { "$ref": "#/entities/SyllabusTemplate" },
+      "description": "Configurable VTU and institutional syllabus schemes."
+    },
+    "/classroomInvites/{joinCode}": {
+      "schema": { "$ref": "#/entities/ClassroomInvite" },
+      "description": "Join code lookup index for joining classrooms."
+    },
+    "/classrooms/{classroomId}": {
+      "schema": { "$ref": "#/entities/Classroom" },
+      "description": "Classroom root records."
+    },
+    "/classrooms/{classroomId}/members/{uid}": {
+      "schema": { "$ref": "#/entities/ClassroomMember" },
+      "description": "Classroom membership list."
+    },
+    "/classrooms/{classroomId}/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/ClassroomAnnouncement" },
+      "description": "Real-time classroom announcements."
+    },
+    "/classrooms/{classroomId}/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/ClassroomAssignment" },
+      "description": "Classroom assignments and deadlines."
+    },
+    "/classrooms/{classroomId}/assignments/{assignmentId}/submissions/{uid}": {
+      "schema": { "$ref": "#/entities/AssignmentSubmission" },
+      "description": "Student assignment submissions and teacher grading."
+    },
+    "/classrooms/{classroomId}/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/ClassroomMaterial" },
+      "description": "Classroom study materials and reference links."
+    },
+    "/classrooms/{classroomId}/discussions/{discussionId}": {
+      "schema": { "$ref": "#/entities/ClassroomDiscussion" },
+      "description": "Classroom discussion messages."
+    },
+    "/classrooms/{classroomId}/teachingLogs/{logId}": {
+      "schema": { "$ref": "#/entities/TeachingLog" },
+      "description": "Teacher-recorded topics taught and classroom dates."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Administrator action audit logs."
+    },
+    "/notificationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/NotificationLog" },
+      "description": "Notification dispatch and retry tracking logs."
+    },
+    "/contentReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "Reported content moderation queue."
+    }
+  }
+}

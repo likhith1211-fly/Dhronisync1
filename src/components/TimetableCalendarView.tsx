@@ -13,15 +13,23 @@ import {
   Phone,
   Calendar,
   Layers,
-  GraduationCap
+  GraduationCap,
+  Image as ImageIcon,
+  Upload,
+  ExternalLink
 } from 'lucide-react';
-import { TimetableSlot, Subject, AllowedBranch } from '../types';
+import { TimetableSlot, Subject, AllowedBranch, TimetableImageEntry } from '../types';
 import {
   OFFICIAL_TIMETABLES,
   BRANCH_METADATA,
   FACULTY_BY_BRANCH
 } from '../data/timetableData';
 import { formatReadableDate, formatDate } from '../utils/storage';
+import { uploadPlatformFile, saveAcademicRecord } from '../services/firestoreService';
+import { useAuth } from '../contexts/AuthContext';
+
+const TIMETABLE_COMPLETION_KEY = 'dhronisync4_timetable_completions_v1';
+const TIMETABLE_IMAGES_KEY = 'dhronisync4_timetable_images_v1';
 
 interface TimetableCalendarViewProps {
   timetable: TimetableSlot[];
@@ -66,10 +74,11 @@ export const TimetableCalendarView: React.FC<TimetableCalendarViewProps> = ({
   React.useEffect(() => {
     setSelectedBranch(activeBranch);
   }, [activeBranch]);
+  const { firebaseUser, platformUser } = useAuth();
   const [selectedDay, setSelectedDay] = useState<
     'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
   >('Monday');
-  const [viewMode, setViewMode] = useState<'day' | 'week' | 'faculty'>('day');
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'faculty' | 'images'>('day');
   const [isAdding, setIsAdding] = useState<boolean>(false);
 
   // Form states
@@ -79,7 +88,7 @@ export const TimetableCalendarView: React.FC<TimetableCalendarViewProps> = ({
   const [slotType, setSlotType] = useState<'lecture' | 'lab' | 'self_study' | 'break'>('lecture');
   const [room, setRoom] = useState<string>('LH - 03');
 
-  // Manual completion local overrides
+  // Persisted slot completions
   const [completionMap, setCompletionMap] = useState<{
     [slotId: string]: {
       completed?: boolean;
@@ -87,7 +96,79 @@ export const TimetableCalendarView: React.FC<TimetableCalendarViewProps> = ({
       completedDate?: string;
       teacherCompletedDate?: string;
     };
-  }>({});
+  }>(() => {
+    try {
+      const raw = localStorage.getItem(TIMETABLE_COMPLETION_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  // Timetable Image Uploads
+  const [timetableImages, setTimetableImages] = useState<TimetableImageEntry[]>(() => {
+    try {
+      const raw = localStorage.getItem(TIMETABLE_IMAGES_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [imageTitle, setImageTitle] = useState<string>('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [uploadingImage, setUploadingImage] = useState<boolean>(false);
+  const [imageNotice, setImageNotice] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(TIMETABLE_COMPLETION_KEY, JSON.stringify(completionMap));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [completionMap]);
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(TIMETABLE_IMAGES_KEY, JSON.stringify(timetableImages));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [timetableImages]);
+
+  const handleUploadTimetableImage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!imageFile) return;
+    if (!firebaseUser || !platformUser) {
+      setImageNotice('Please sign in first to upload timetable images to Firebase Storage.');
+      return;
+    }
+    setUploadingImage(true);
+    setImageNotice(null);
+    try {
+      const uploaded = await uploadPlatformFile(
+        `users/${platformUser.uid}/timetables`,
+        imageFile
+      );
+      const entry: TimetableImageEntry = {
+        id: `ttimg_${Date.now()}`,
+        title: (imageTitle.trim() || imageFile.name).slice(0, 120),
+        branch: selectedBranch,
+        url: uploaded.url,
+        storagePath: uploaded.storagePath,
+        uploadedAt: new Date().toISOString().slice(0, 10),
+      };
+      const updated = [entry, ...timetableImages];
+      setTimetableImages(updated);
+      await saveAcademicRecord(platformUser.uid, 'timetableImages', { items: updated });
+      setImageTitle('');
+      setImageFile(null);
+      setImageNotice('Timetable image uploaded and synced to your account.');
+    } catch (err) {
+      setImageNotice(err instanceof Error ? err.message : 'Failed to upload timetable image.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   const meta = BRANCH_METADATA[selectedBranch];
   const facultyList = FACULTY_BY_BRANCH[selectedBranch];
@@ -296,6 +377,17 @@ export const TimetableCalendarView: React.FC<TimetableCalendarViewProps> = ({
             }`}
           >
             Faculty Contacts
+          </button>
+          <button
+            onClick={() => setViewMode('images')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-1 cursor-pointer ${
+              viewMode === 'images'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <ImageIcon className="w-3.5 h-3.5" />
+            <span>Timetable Images ({timetableImages.length})</span>
           </button>
         </div>
 
@@ -748,6 +840,92 @@ export const TimetableCalendarView: React.FC<TimetableCalendarViewProps> = ({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* VIEW 4: TIMETABLE IMAGE UPLOADS */}
+      {viewMode === 'images' && (
+        <div className="bg-white border border-slate-200/80 rounded-[28px] p-6 sm:p-7 shadow-sm space-y-5 text-xs">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Uploaded Timetable Images</h3>
+            <p className="text-slate-500 mt-0.5">
+              Upload your class or lab timetable screenshot/photo to Firebase Storage for quick reference alongside the interactive weekly schedule.
+            </p>
+          </div>
+
+          {imageNotice && (
+            <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 font-medium">
+              {imageNotice}
+            </div>
+          )}
+
+          <form onSubmit={handleUploadTimetableImage} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div className="space-y-1">
+              <label className="font-semibold text-slate-700">Title / Label</label>
+              <input
+                type="text"
+                value={imageTitle}
+                onChange={(e) => setImageTitle(e.target.value)}
+                placeholder={`e.g. ${selectedBranch} Official Timetable`}
+                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-slate-700">Image File (PNG/JPG/WebP)</label>
+              <label className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 flex items-center space-x-2 text-indigo-700 font-semibold cursor-pointer">
+                <Upload className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{imageFile ? imageFile.name : 'Choose timetable image'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={!imageFile || uploadingImage}
+              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+            >
+              {uploadingImage ? 'Uploading...' : 'Upload Timetable Image'}
+            </button>
+          </form>
+
+          {timetableImages.length === 0 ? (
+            <p className="text-slate-500 text-center py-6">No timetable images uploaded yet.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {timetableImages.map((img) => (
+                <div key={img.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-slate-900">{img.title}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {img.branch} · Uploaded {img.uploadedAt}
+                      </div>
+                    </div>
+                    <a
+                      href={img.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-indigo-700 font-bold flex items-center space-x-1 hover:underline"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Open</span>
+                    </a>
+                  </div>
+                  <img
+                    src={img.url}
+                    alt={img.title}
+                    className="w-full max-h-64 object-contain rounded-xl border border-slate-200 bg-white"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

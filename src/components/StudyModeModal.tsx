@@ -22,8 +22,9 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Subject, Module, Topic, Subtopic, TopicProgress } from '../types';
-import { askGemini } from '../utils/geminiClient';
+import { askGeminiStream, TutorDepthMode } from '../utils/geminiClient';
 import { updateSubtopicStatus, updateTopicDetails } from '../utils/storage';
+import { MathMarkdownRenderer } from './MathMarkdownRenderer';
 
 interface StudyModeModalProps {
   subject: Subject;
@@ -61,9 +62,13 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
   // AI query & response states
   const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [aiResponse, setAiResponse] = useState<string>('');
+  const [aiFallbackReason, setAiFallbackReason] = useState<string | null>(null);
+  const [aiDepth, setAiDepth] = useState<TutorDepthMode>('peak');
+  const [aiModelLabel, setAiModelLabel] = useState<string>('Gemini 4 Hydrogen');
   const [aiMode, setAiMode] = useState<string>('');
   const [customAiQuery, setCustomAiQuery] = useState<string>('');
   const [copied, setCopied] = useState<boolean>(false);
+  const [doubtSavedNotice, setDoubtSavedNotice] = useState<boolean>(false);
 
   // Timer loop
   useEffect(() => {
@@ -150,6 +155,7 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
     setAiLoading(true);
     setAiMode(mode);
     setAiResponse('');
+    setAiFallbackReason(null);
 
     let prompt = '';
     if (mode === 'explain') {
@@ -173,19 +179,35 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
     }
 
     try {
-      const resp = await askGemini({
-        prompt,
-        context: {
-          subject: subject.name,
-          module: `Module ${module.moduleNumber}: ${module.title}`,
-          topic: topic.title,
-          subtopic: subtopic.title,
-          mode: mode as any,
+      const resp = await askGeminiStream(
+        {
+          prompt,
+          depth: aiDepth,
+          context: {
+            subject: subject.name,
+            module: `Module ${module.moduleNumber}: ${module.title}`,
+            topic: topic.title,
+            subtopic: subtopic.title,
+            mode: mode as any,
+          },
         },
-      });
+        {
+          onMeta: (meta) => {
+            setAiModelLabel(`Gemini (${meta.model} · ${meta.thinkingLevel || aiDepth})`);
+          },
+          onChunk: (accumulatedText) => {
+            setAiResponse(accumulatedText);
+          },
+        }
+      );
       setAiResponse(resp.text);
+      if (resp.isFallback) {
+        setAiFallbackReason(resp.fallbackReason || 'Gemini service unavailable');
+      } else {
+        setAiModelLabel(`Gemini (${resp.model || 'gemini-4-hydrogen'} · ${resp.thinkingLevel || aiDepth})`);
+      }
     } catch (err: any) {
-      setAiResponse(`Sorry, an error occurred while connecting to Gemini AI: ${err.message}`);
+      setAiResponse(`Unable to answer right now: ${err.message}`);
     } finally {
       setAiLoading(false);
     }
@@ -202,7 +224,8 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
       question: `Doubt regarding ${subtopic.title} (${subject.shortName})`,
       answer: aiResponse || undefined,
     });
-    alert('Doubt saved to your Doubt Tracker!');
+    setDoubtSavedNotice(true);
+    setTimeout(() => setDoubtSavedNotice(false), 3000);
   };
 
   const completionPercent =
@@ -346,12 +369,32 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
 
           {/* AI Study Accelerator Chips */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center space-x-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Ask Gemini AI (Context: {subtopic.title})</span>
+                <span>Gemini 4 Hydrogen Tutor ({subtopic.title})</span>
               </span>
-              {aiLoading && <span className="text-xs text-indigo-600 font-semibold animate-pulse">Generating with Gemini...</span>}
+              <div className="flex items-center space-x-2">
+                <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                  {(['fast', 'balanced', 'peak'] as TutorDepthMode[]).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setAiDepth(d)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase cursor-pointer ${
+                        aiDepth === d ? 'bg-indigo-600 text-white' : 'text-slate-600'
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
+                {aiLoading && (
+                  <span className="text-xs text-indigo-600 font-semibold animate-pulse">
+                    Streaming...
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -445,7 +488,11 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
               <div className="flex items-center justify-between border-b border-indigo-800 pb-3">
                 <div className="flex items-center space-x-2 text-indigo-300 text-xs font-bold">
                   <Sparkles className="w-4 h-4 text-indigo-400" />
-                  <span>Gemini Tutor Output</span>
+                  <span>
+                    {aiFallbackReason
+                      ? 'Dhronisync4 Local Reference (Fallback - Not Gemini)'
+                      : `${aiModelLabel} · ${aiMode.toUpperCase()}`}
+                  </span>
                 </div>
                 <div className="flex items-center space-x-2">
                   <button
@@ -462,15 +509,20 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
                     title="Save to Doubt Tracker"
                   >
                     <HelpCircle className="w-3.5 h-3.5" />
-                    <span className="text-[11px] font-semibold">Save as Doubt</span>
+                    <span className="text-[11px] font-semibold">
+                      {doubtSavedNotice ? 'Saved to Doubt Tracker!' : 'Save as Doubt'}
+                    </span>
                   </button>
                 </div>
               </div>
 
-              {/* Pre-wrap formatted text */}
-              <div className="prose prose-invert prose-sm max-w-none text-xs sm:text-sm leading-relaxed font-sans whitespace-pre-wrap text-indigo-100">
-                {aiResponse}
-              </div>
+              {aiFallbackReason && (
+                <div className="p-3 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-100 text-[11px]">
+                  Live Gemini service unavailable ({aiFallbackReason}). Showing offline study notes — not generated by Gemini.
+                </div>
+              )}
+
+              <MathMarkdownRenderer content={aiResponse} theme="dark" />
             </div>
           )}
 

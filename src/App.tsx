@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Menu, X, Sparkles, BrainCircuit } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Menu, X, Sparkles, BrainCircuit, CloudUpload } from 'lucide-react';
 import { VTU_SYLLABUS_DATA } from './data/vtuSyllabus';
 import {
   Subject,
@@ -11,7 +11,8 @@ import {
   DoubtItem,
   ExamGoal,
   TimetableSlot,
-  SubtopicStatus
+  SubtopicStatus,
+  UserNotification,
 } from './types';
 import {
   loadProgressMap,
@@ -28,8 +29,16 @@ import {
   saveTimetable,
   getStudyStreak,
   getDueRevisions,
-  formatDate
+  formatDate,
 } from './utils/storage';
+import { useAuth } from './contexts/AuthContext';
+import {
+  fetchSyllabusTemplates,
+  saveAcademicRecord,
+  subscribeUserNotifications,
+  updateOwnUserProfileCloud,
+} from './services/firestoreService';
+import { hasPendingLocalMigration, LocalInventory } from './utils/migration';
 
 import { Navbar } from './components/Navbar';
 import { Sidebar, ActiveTab } from './components/Sidebar';
@@ -44,9 +53,20 @@ import { TimetableCalendarView } from './components/TimetableCalendarView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { ProfileModal } from './components/ProfileModal';
 import { CreatorView } from './components/CreatorView';
+import { ClassroomsView } from './components/ClassroomsView';
+import { AdminConsoleView } from './components/AdminConsoleView';
+import { NotificationsView } from './components/NotificationsView';
+import { LearnAboutView } from './components/LearnAboutView';
+import { AuthModal } from './components/AuthModal';
+import { MigrationModal } from './components/MigrationModal';
 
 export default function App() {
-  // Main state
+  const { authReady, firebaseUser, platformUser, isAdmin } = useAuth();
+
+  // Dynamic syllabus (default VTU data + any institution updates from Firestore)
+  const [subjects, setSubjects] = useState<Subject[]>(VTU_SYLLABUS_DATA);
+
+  // Main state (never wiped on boot; preserved in localStorage)
   const [profile, setProfile] = useState<UserProfile>(loadUserProfile());
   const [activeSemester, setActiveSemester] = useState<1 | 2>(profile.activeSemester || 1);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
@@ -62,7 +82,18 @@ export default function App() {
 
   // Streak & Due Revisions
   const [streakDays, setStreakDays] = useState<number>(getStudyStreak());
-  const [dueRevisions, setDueRevisions] = useState<any[]>([]);
+  const [dueRevisions, setDueRevisions] = useState<
+    Array<{
+      subtopicId: string;
+      subtopicTitle: string;
+      subjectName: string;
+      moduleNumber: number;
+      completedDate?: string;
+    }>
+  >([]);
+
+  // Real-time user notifications
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
 
   // Modals & Contextual states
   const [activeStudyTarget, setActiveStudyTarget] = useState<{
@@ -72,24 +103,84 @@ export default function App() {
     subtopic: Subtopic;
   } | null>(null);
 
-  const [geminiContext, setGeminiContext] = useState<{
-    subject?: Subject;
-    module?: Module;
-    topic?: Topic;
-    subtopic?: Subtopic;
-  } | undefined>(undefined);
+  const [geminiContext, setGeminiContext] = useState<
+    | {
+        subject?: Subject;
+        module?: Module;
+        topic?: Topic;
+        subtopic?: Subtopic;
+      }
+    | undefined
+  >(undefined);
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [isMigrationModalOpen, setIsMigrationModalOpen] = useState<boolean>(false);
+  const [pendingMigrationBanner, setPendingMigrationBanner] = useState<boolean>(false);
 
-  // Sync revisions & streak whenever progressMap updates
+  // Sync configurable syllabus templates from Firestore when authenticated
+  const refreshSyllabusTemplates = useCallback(async () => {
+    if (!firebaseUser) return;
+    try {
+      const templates = await fetchSyllabusTemplates();
+      if (templates.length > 0) {
+        const overrideMap = new Map<string, Subject>();
+        VTU_SYLLABUS_DATA.forEach((s) => overrideMap.set(s.id, s));
+        templates.forEach((tpl) => {
+          tpl.subjects?.forEach((sub) => {
+            if (sub?.id) overrideMap.set(sub.id, sub);
+          });
+        });
+        setSubjects(Array.from(overrideMap.values()));
+      }
+    } catch {
+      // Fall back silently to bundled VTU syllabus
+    }
+  }, [firebaseUser]);
+
   useEffect(() => {
-    setDueRevisions(getDueRevisions(VTU_SYLLABUS_DATA, progressMap));
+    if (authReady && firebaseUser) {
+      void refreshSyllabusTemplates();
+    }
+  }, [authReady, firebaseUser, refreshSyllabusTemplates]);
+
+  // Subscribe to user notifications when signed in
+  useEffect(() => {
+    if (!authReady || !firebaseUser) {
+      setNotifications([]);
+      return;
+    }
+    const unsub = subscribeUserNotifications(firebaseUser.uid, setNotifications);
+    return () => unsub();
+  }, [authReady, firebaseUser?.uid]);
+
+  // Detect unmigrated local progress upon sign-in (without wiping local data)
+  useEffect(() => {
+    if (authReady && platformUser) {
+      setPendingMigrationBanner(hasPendingLocalMigration(platformUser.uid));
+    } else {
+      setPendingMigrationBanner(false);
+    }
+  }, [authReady, platformUser?.uid]);
+
+  // Sync revisions & streak whenever progressMap or subjects update
+  useEffect(() => {
+    setDueRevisions(getDueRevisions(subjects, progressMap));
     setStreakDays(getStudyStreak());
-  }, [progressMap]);
+  }, [progressMap, subjects]);
+
+  const syncRecordIfSignedIn = (
+    recordId: 'progress' | 'doubts' | 'examGoals' | 'timetable',
+    payload: Record<string, unknown>
+  ) => {
+    if (platformUser) {
+      void saveAcademicRecord(platformUser.uid, recordId, payload).catch(() => {});
+    }
+  };
 
   // Helper to find full entity hierarchy by subtopicId
   const findEntitiesBySubtopicId = (subtopicId: string) => {
-    for (const sub of VTU_SYLLABUS_DATA) {
+    for (const sub of subjects) {
       for (const mod of sub.modules) {
         for (const top of mod.topics) {
           for (const st of top.subtopics) {
@@ -106,10 +197,9 @@ export default function App() {
   // Status updates from Syllabus View
   const handleUpdateStatus = (subtopicId: string, newStatus: SubtopicStatus) => {
     const updated = updateSubtopicStatus(subtopicId, newStatus);
-    setProgressMap((prev) => ({
-      ...prev,
-      [subtopicId]: updated,
-    }));
+    const nextMap = { ...progressMap, [subtopicId]: updated };
+    setProgressMap(nextMap);
+    syncRecordIfSignedIn('progress', { items: nextMap });
   };
 
   // Open Study Mode
@@ -140,7 +230,7 @@ export default function App() {
     setActiveTab('gemini');
   };
 
-  // Save doubt from anywhere (Study Mode, Gemini, or Doubt View)
+  // Save doubt from anywhere
   const handleAddDoubt = (newDoubtData: Omit<DoubtItem, 'id' | 'createdAt'>) => {
     const newDoubt: DoubtItem = {
       ...newDoubtData,
@@ -150,6 +240,7 @@ export default function App() {
     const updated = [newDoubt, ...doubts];
     setDoubts(updated);
     saveDoubts(updated);
+    syncRecordIfSignedIn('doubts', { items: updated });
   };
 
   const handleResolveDoubt = (doubtId: string, answer?: string) => {
@@ -158,12 +249,14 @@ export default function App() {
     );
     setDoubts(updated);
     saveDoubts(updated);
+    syncRecordIfSignedIn('doubts', { items: updated });
   };
 
   const handleDeleteDoubt = (doubtId: string) => {
     const updated = doubts.filter((d) => d.id !== doubtId);
     setDoubts(updated);
     saveDoubts(updated);
+    syncRecordIfSignedIn('doubts', { items: updated });
   };
 
   // Timetable
@@ -175,12 +268,14 @@ export default function App() {
     const updated = [...timetable, newSlot];
     setTimetable(updated);
     saveTimetable(updated);
+    syncRecordIfSignedIn('timetable', { slots: updated });
   };
 
   const handleDeleteTimetableSlot = (id: string) => {
     const updated = timetable.filter((s) => s.id !== id);
     setTimetable(updated);
     saveTimetable(updated);
+    syncRecordIfSignedIn('timetable', { slots: updated });
   };
 
   const handleSaveProfile = (newProfile: UserProfile) => {
@@ -192,6 +287,17 @@ export default function App() {
     if (newProfile.branch !== profile.branch) {
       setTimetable(loadTimetable(newProfile.branch));
     }
+    if (platformUser) {
+      void updateOwnUserProfileCloud(platformUser.uid, {
+        displayName: newProfile.name || platformUser.displayName,
+        branch: newProfile.branch,
+        usn: newProfile.usn,
+        division: newProfile.division,
+        college: newProfile.college,
+        activeSemester: newProfile.activeSemester,
+        dailyGoalMinutes: newProfile.dailyGoalMinutes,
+      }).catch(() => {});
+    }
   };
 
   const handleSelectSemester = (sem: 1 | 2) => {
@@ -199,9 +305,22 @@ export default function App() {
     const updated: UserProfile = { ...profile, activeSemester: sem };
     setProfile(updated);
     saveUserProfile(updated);
+    if (platformUser) {
+      void updateOwnUserProfileCloud(platformUser.uid, { activeSemester: sem }).catch(() => {});
+    }
+  };
+
+  const handleMigrationComplete = (merged: LocalInventory) => {
+    setProgressMap(merged.progress);
+    setDoubts(merged.doubts);
+    setExamGoals(merged.examGoals);
+    setTimetable(merged.timetable);
+    setStreakDays(merged.streak.currentStreak);
+    setPendingMigrationBanner(false);
   };
 
   const unresolvedDoubtsCount = doubts.filter((d) => d.status === 'unresolved').length;
+  const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased flex flex-col selection:bg-indigo-600 selection:text-white">
@@ -212,9 +331,14 @@ export default function App() {
         onSelectSemester={handleSelectSemester}
         streakDays={streakDays}
         dueRevisionsCount={dueRevisions.length}
+        unreadNotificationsCount={unreadNotificationsCount}
+        platformUser={platformUser}
         onOpenRevisions={() => setActiveTab('revisions')}
         onOpenGemini={() => setActiveTab('gemini')}
         onOpenProfile={() => setIsProfileModalOpen(true)}
+        onOpenLearnAbout={() => setActiveTab('learn_about')}
+        onOpenNotifications={() => setActiveTab('notifications')}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
       />
 
       {/* Mobile Top Sub-bar */}
@@ -223,11 +347,21 @@ export default function App() {
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           className="flex items-center space-x-2 text-slate-700 hover:text-slate-900 font-semibold cursor-pointer"
         >
-          {isMobileMenuOpen ? <X className="w-5 h-5 text-indigo-600" /> : <Menu className="w-5 h-5 text-indigo-600" />}
+          {isMobileMenuOpen ? (
+            <X className="w-5 h-5 text-indigo-600" />
+          ) : (
+            <Menu className="w-5 h-5 text-indigo-600" />
+          )}
           <span className="capitalize">{activeTab.replace('_', ' ')}</span>
         </button>
 
         <div className="flex items-center space-x-2">
+          <button
+            onClick={() => setActiveTab('classrooms')}
+            className="px-3 py-1.5 bg-slate-100 text-slate-800 rounded-xl text-xs font-bold cursor-pointer"
+          >
+            Classrooms
+          </button>
           <button
             onClick={() => setActiveTab('gemini')}
             className="px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold flex items-center space-x-1 cursor-pointer"
@@ -239,33 +373,58 @@ export default function App() {
       </div>
 
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
-        {/* Left Navigation Sidebar */}
         <Sidebar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           dueRevisionsCount={dueRevisions.length}
           unresolvedDoubtsCount={unresolvedDoubtsCount}
+          unreadNotificationsCount={unreadNotificationsCount}
+          isAdmin={isAdmin}
+          canSyncCloud={Boolean(platformUser)}
+          onOpenMigration={() => setIsMigrationModalOpen(true)}
           isMobileOpen={isMobileMenuOpen}
           onCloseMobile={() => setIsMobileMenuOpen(false)}
         />
 
-        {/* Main Content Area */}
-        <main className="flex-1 lg:pl-64 p-4 sm:p-6 lg:p-8 min-w-0">
+        <main className="flex-1 lg:pl-64 p-4 sm:p-6 lg:p-8 min-w-0 space-y-5">
+          {pendingMigrationBanner && platformUser && (
+            <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-start space-x-2.5 text-indigo-950">
+                <CloudUpload className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                <span>
+                  Existing browser study progress was detected on this device. Back it up and merge it safely into your cloud account.
+                </span>
+              </div>
+              <div className="flex items-center space-x-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPendingMigrationBanner(false)}
+                  className="px-3 py-1.5 rounded-xl bg-white border border-indigo-200 text-indigo-800 font-semibold cursor-pointer"
+                >
+                  Dismiss
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsMigrationModalOpen(true)}
+                  className="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white font-bold cursor-pointer"
+                >
+                  Review & Sync
+                </button>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'dashboard' && (
             <DashboardView
               profile={profile}
               activeSemester={activeSemester}
-              subjects={VTU_SYLLABUS_DATA}
+              subjects={subjects}
               progressMap={progressMap}
               streakDays={streakDays}
               dueRevisions={dueRevisions}
               examGoals={examGoals}
-              onNavigateToSyllabus={(subjectId) => {
-                setActiveTab('syllabus');
-              }}
-              onNavigateToStudyMode={(subtopicId) => {
-                handleOpenStudyModeById(subtopicId);
-              }}
+              onNavigateToSyllabus={() => setActiveTab('syllabus')}
+              onNavigateToStudyMode={(subtopicId) => handleOpenStudyModeById(subtopicId)}
               onNavigateToGemini={() => setActiveTab('gemini')}
               onNavigateToRevisions={() => setActiveTab('revisions')}
               onNavigateToExamPrep={() => setActiveTab('exam_prep')}
@@ -275,18 +434,21 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'classrooms' && (
+            <ClassroomsView subjects={subjects} onOpenAuth={() => setIsAuthModalOpen(true)} />
+          )}
+
           {activeTab === 'syllabus' && (
             <SyllabusView
-              subjects={VTU_SYLLABUS_DATA}
+              subjects={subjects}
               activeSemester={activeSemester}
               progressMap={progressMap}
               onUpdateStatus={handleUpdateStatus}
               onUpdateProgressDetails={(subtopicId, details) => {
                 const updated = updateSubtopicProgress(subtopicId, details);
-                setProgressMap((prev) => ({
-                  ...prev,
-                  [subtopicId]: updated,
-                }));
+                const nextMap = { ...progressMap, [subtopicId]: updated };
+                setProgressMap(nextMap);
+                syncRecordIfSignedIn('progress', { items: nextMap });
               }}
               onOpenStudyMode={handleOpenStudyMode}
               onAskGeminiContext={handleAskGeminiContext}
@@ -300,51 +462,51 @@ export default function App() {
                   <BrainCircuit className="w-4 h-4" />
                   <span>Focused Deep Study Mode</span>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Dedicated Topic Study Environment</h1>
+                <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                  Dedicated Topic Study Environment
+                </h1>
                 <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl leading-relaxed">
                   Select any topic below or directly from the VTU Syllabus to enter focused learning with live focus timers, interactive checklists, personal notes, and contextual Gemini AI tutoring.
                 </p>
 
                 <div className="pt-4 flex flex-wrap gap-2.5">
                   <button
-                    onClick={() => handleOpenStudyModeById('st-m1-1')}
-                    className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 flex items-center space-x-1.5 transition-all cursor-pointer shadow-2xs"
+                    onClick={() => handleOpenStudyModeById('st-mat1-1')}
+                    className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 cursor-pointer"
                   >
-                    <span>📐 Polar Coordinates (Maths-I)</span>
+                    Polar Coordinates (Maths-I)
                   </button>
                   <button
-                    onClick={() => handleOpenStudyModeById('st-c-1')}
-                    className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 flex items-center space-x-1.5 transition-all cursor-pointer shadow-2xs"
+                    onClick={() => handleOpenStudyModeById('st-pic1-1')}
+                    className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 cursor-pointer"
                   >
-                    <span>💻 C Program Structure & Compilation</span>
+                    C Program Structure & Compilation
                   </button>
                   <button
-                    onClick={() => handleOpenStudyModeById('st-ec-2')}
-                    className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 flex items-center space-x-1.5 transition-all cursor-pointer shadow-2xs"
+                    onClick={() => handleOpenStudyModeById('st-phy1-6')}
+                    className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 cursor-pointer"
                   >
-                    <span>⚡ Zener Diode Voltage Regulator</span>
+                    Laser Interaction & Emission
                   </button>
                   <button
-                    onClick={() => handleOpenStudyModeById('st-phys-1')}
-                    className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 flex items-center space-x-1.5 transition-all cursor-pointer shadow-2xs"
+                    onClick={() => handleOpenStudyModeById('st-phy1-1')}
+                    className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 cursor-pointer"
                   >
-                    <span>🔬 Laser Principles & Einstein's Coeffs</span>
+                    de Broglie Matter Waves (Physics)
                   </button>
                 </div>
               </div>
 
-              {/* Embedded Syllabus selector */}
               <SyllabusView
-                subjects={VTU_SYLLABUS_DATA}
+                subjects={subjects}
                 activeSemester={activeSemester}
                 progressMap={progressMap}
                 onUpdateStatus={handleUpdateStatus}
                 onUpdateProgressDetails={(subtopicId, details) => {
                   const updated = updateSubtopicProgress(subtopicId, details);
-                  setProgressMap((prev) => ({
-                    ...prev,
-                    [subtopicId]: updated,
-                  }));
+                  const nextMap = { ...progressMap, [subtopicId]: updated };
+                  setProgressMap(nextMap);
+                  syncRecordIfSignedIn('progress', { items: nextMap });
                 }}
                 onOpenStudyMode={handleOpenStudyMode}
                 onAskGeminiContext={handleAskGeminiContext}
@@ -354,28 +516,31 @@ export default function App() {
 
           {activeTab === 'gemini' && (
             <GeminiAssistantView
-              subjects={VTU_SYLLABUS_DATA}
+              subjects={subjects}
               activeSemester={activeSemester}
               initialContext={geminiContext}
               onSaveDoubt={handleAddDoubt}
               onSaveNoteToTopic={(subtopicId, note) => {
                 const updated = updateSubtopicProgress(subtopicId, { notes: note });
-                setProgressMap((prev) => ({
-                  ...prev,
-                  [subtopicId]: updated,
-                }));
+                const nextMap = { ...progressMap, [subtopicId]: updated };
+                setProgressMap(nextMap);
+                syncRecordIfSignedIn('progress', { items: nextMap });
               }}
             />
           )}
 
           {activeTab === 'revisions' && (
             <RevisionView
-              subjects={VTU_SYLLABUS_DATA}
+              subjects={subjects}
               progressMap={progressMap}
-              onRefreshProgress={() => setProgressMap(loadProgressMap())}
+              onRefreshProgress={() => {
+                const refreshed = loadProgressMap();
+                setProgressMap(refreshed);
+                syncRecordIfSignedIn('progress', { items: refreshed });
+              }}
               onOpenStudyMode={handleOpenStudyModeById}
-              onQuizWithAI={(topicTitle, subjectName) => {
-                const found = VTU_SYLLABUS_DATA.find((s) => s.shortName === subjectName);
+              onQuizWithAI={(_topicTitle, subjectName) => {
+                const found = subjects.find((s) => s.shortName === subjectName);
                 setGeminiContext({ subject: found });
                 setActiveTab('gemini');
               }}
@@ -384,17 +549,16 @@ export default function App() {
 
           {activeTab === 'exam_prep' && (
             <ExamPrepView
-              subjects={VTU_SYLLABUS_DATA}
+              subjects={subjects}
               activeSemester={activeSemester}
               examGoals={examGoals}
               progressMap={progressMap}
               onOpenStudyMode={handleOpenStudyModeById}
-              onAskGeminiStrategy={(examTitle, subjectName) => {
-                setActiveTab('gemini');
-              }}
+              onAskGeminiStrategy={() => setActiveTab('gemini')}
               onUpdateExamGoals={(goals) => {
                 setExamGoals(goals);
                 saveExamGoals(goals);
+                syncRecordIfSignedIn('examGoals', { items: goals });
               }}
             />
           )}
@@ -402,7 +566,7 @@ export default function App() {
           {activeTab === 'doubts' && (
             <DoubtTrackerView
               doubts={doubts}
-              subjects={VTU_SYLLABUS_DATA}
+              subjects={subjects}
               onAddDoubt={handleAddDoubt}
               onResolveDoubt={handleResolveDoubt}
               onDeleteDoubt={handleDeleteDoubt}
@@ -412,20 +576,26 @@ export default function App() {
           {activeTab === 'timetable' && (
             <TimetableCalendarView
               timetable={timetable}
-              subjects={VTU_SYLLABUS_DATA}
+              subjects={subjects}
               activeBranch={profile.branch}
               onSwitchBranch={(b) => handleSaveProfile({ ...profile, branch: b })}
               onAddSlot={handleAddTimetableSlot}
               onDeleteSlot={handleDeleteTimetableSlot}
-              onGenerateAIPlan={() => {
-                setActiveTab('gemini');
-              }}
+              onGenerateAIPlan={() => setActiveTab('gemini')}
+            />
+          )}
+
+          {activeTab === 'notifications' && (
+            <NotificationsView
+              notifications={notifications}
+              onNavigateTab={(t) => setActiveTab(t)}
+              onOpenAuth={() => setIsAuthModalOpen(true)}
             />
           )}
 
           {activeTab === 'analytics' && (
             <AnalyticsView
-              subjects={VTU_SYLLABUS_DATA}
+              subjects={subjects}
               activeSemester={activeSemester}
               progressMap={progressMap}
               streakDays={streakDays}
@@ -433,24 +603,45 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'creator' && (
-            <CreatorView onNavigateTab={(tab) => setActiveTab(tab)} />
+          {activeTab === 'admin' && (
+            <AdminConsoleView
+              subjects={subjects}
+              onRefreshSyllabusTemplates={refreshSyllabusTemplates}
+            />
           )}
+
+          {activeTab === 'learn_about' && (
+            <LearnAboutView onBack={() => setActiveTab('dashboard')} />
+          )}
+
+          {activeTab === 'creator' && <CreatorView onNavigateTab={(tab) => setActiveTab(tab)} />}
         </main>
       </div>
 
-      {/* Sleek Minimalist Footer with Corner Identity (Likhith.M.H - strictly no heart symbol) */}
+      {/* Footer */}
       <footer className="py-4 border-t border-slate-200/80 bg-white text-slate-500 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
-            <span className="font-semibold text-slate-700">VTU 1st-Year Academic Portal</span>
-            <span>•</span>
-            <span>2025–2026 Scheme</span>
-            <span>•</span>
-            <span className="text-indigo-600 font-medium">CSE-A, CSE-B & AI/ML Only</span>
+            <img
+              src="/assets/aistudio/image_b7e98fa1.png"
+              alt="Dhronisync4 Logo"
+              className="w-6 h-6 rounded-md border border-slate-200 bg-[#f7f6f2] object-contain"
+            />
+            <span className="font-semibold text-slate-700">Dhronisync4 Academic Platform</span>
+            <span>·</span>
+            <span>AIT Chikkamagaluru (VTU 2025–2026)</span>
+            <span>·</span>
+            <span className="text-indigo-600 font-medium">CSE-A, CSE-B & AI/ML</span>
           </div>
 
           <div className="flex items-center space-x-2 text-slate-600">
+            <button
+              type="button"
+              onClick={() => setActiveTab('learn_about')}
+              className="text-indigo-600 font-semibold hover:underline cursor-pointer mr-2"
+            >
+              Learn About Dhronisync4
+            </button>
             <span className="text-slate-400">Curated & Managed:</span>
             <button
               onClick={() => setActiveTab('creator')}
@@ -462,7 +653,6 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Global Study Mode Modal */}
       {activeStudyTarget && (
         <StudyModeModal
           subject={activeStudyTarget.subject}
@@ -480,10 +670,9 @@ export default function App() {
           }
           onClose={() => setActiveStudyTarget(null)}
           onProgressUpdated={(updated) => {
-            setProgressMap((prev) => ({
-              ...prev,
-              [updated.subtopicId]: updated,
-            }));
+            const nextMap = { ...progressMap, [updated.subtopicId]: updated };
+            setProgressMap(nextMap);
+            syncRecordIfSignedIn('progress', { items: nextMap });
           }}
           onSaveDoubt={({ question, answer }) => {
             handleAddDoubt({
@@ -499,12 +688,21 @@ export default function App() {
         />
       )}
 
-      {/* Profile & Settings Modal */}
       {isProfileModalOpen && (
         <ProfileModal
           profile={profile}
           onSaveProfile={handleSaveProfile}
           onClose={() => setIsProfileModalOpen(false)}
+        />
+      )}
+
+      {isAuthModalOpen && <AuthModal onClose={() => setIsAuthModalOpen(false)} />}
+
+      {isMigrationModalOpen && platformUser && (
+        <MigrationModal
+          uid={platformUser.uid}
+          onMigrated={handleMigrationComplete}
+          onClose={() => setIsMigrationModalOpen(false)}
         />
       )}
     </div>

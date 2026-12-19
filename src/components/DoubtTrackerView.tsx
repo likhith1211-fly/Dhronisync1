@@ -13,7 +13,8 @@ import {
   Search
 } from 'lucide-react';
 import { DoubtItem, Subject } from '../types';
-import { askGemini } from '../utils/geminiClient';
+import { askGeminiStream } from '../utils/geminiClient';
+import { MathMarkdownRenderer } from './MathMarkdownRenderer';
 
 interface DoubtTrackerViewProps {
   doubts: DoubtItem[];
@@ -82,11 +83,12 @@ export const DoubtTrackerView: React.FC<DoubtTrackerViewProps> = ({
 
   const handleAskGeminiToSolve = async (doubt: DoubtItem) => {
     setAiSolvingId(doubt.id);
-    const res = await askGemini({
+    const res = await askGeminiStream({
       prompt: `Please answer and clarify this specific academic doubt for a VTU 1st Year Engineering student:
 "${doubt.question}"
 Topic: ${doubt.topicTitle} in ${doubt.subjectName}.
-Give a clear, definitive, exam-ready explanation with mathematical derivations or code if relevant.`,
+Give a clear, definitive, exam-ready explanation with stacked numerator/denominator LaTeX formulas (\\frac{...}{...}) and step-by-step derivations or code.`,
+      depth: 'peak',
       context: {
         subject: doubt.subjectName,
         topic: doubt.topicTitle,
@@ -349,11 +351,9 @@ Give a clear, definitive, exam-ready explanation with mathematical derivations o
                   <div className="p-5 rounded-[22px] bg-indigo-950 text-indigo-100 border border-indigo-900 text-xs sm:text-sm space-y-2 shadow-sm">
                     <div className="flex items-center space-x-2 text-indigo-300 font-bold text-xs">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      <span>Gemini AI Solution / Explanation:</span>
+                      <span>Gemini 4 Hydrogen Solution:</span>
                     </div>
-                    <div className="whitespace-pre-wrap leading-relaxed font-sans text-indigo-100">
-                      {doubt.answer}
-                    </div>
+                    <MathMarkdownRenderer content={doubt.answer} theme="dark" />
                   </div>
                 )}
               </div>

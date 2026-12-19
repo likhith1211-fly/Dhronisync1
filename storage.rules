@@ -1,0 +1,48 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isWithinLimit() {
+      return request.resource != null && request.resource.size <= 15 * 1024 * 1024;
+    }
+
+    // Personal timetable images uploaded by student
+    match /users/{uid}/timetables/{fileName} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if isSignedIn() && request.auth.uid == uid && isWithinLimit();
+    }
+
+    // Classroom materials & announcements (uploaded by verified users, max 15 MB)
+    match /classrooms/{classroomId}/announcements/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isVerified() && isWithinLimit();
+    }
+
+    match /classrooms/{classroomId}/materials/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isVerified() && isWithinLimit();
+    }
+
+    match /classrooms/{classroomId}/assignments/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isVerified() && isWithinLimit();
+    }
+
+    match /classrooms/{classroomId}/submissions/{uid}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isVerified() && request.auth.uid == uid && isWithinLimit();
+    }
+  }
+}

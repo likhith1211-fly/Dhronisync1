@@ -5,17 +5,21 @@ import {
   BrainCircuit,
   Bot,
   RotateCcw,
-  Target,
   HelpCircle,
   CalendarDays,
   BarChart3,
-  Sparkles,
   User,
   CalendarCheck,
+  Users,
+  Bell,
+  ShieldCheck,
+  Info,
+  CloudUpload,
 } from 'lucide-react';
 
 export type ActiveTab =
   | 'dashboard'
+  | 'classrooms'
   | 'syllabus'
   | 'study_mode'
   | 'gemini'
@@ -24,6 +28,9 @@ export type ActiveTab =
   | 'doubts'
   | 'timetable'
   | 'analytics'
+  | 'notifications'
+  | 'admin'
+  | 'learn_about'
   | 'creator';
 
 interface SidebarProps {
@@ -31,6 +38,10 @@ interface SidebarProps {
   onSelectTab: (tab: ActiveTab) => void;
   dueRevisionsCount: number;
   unresolvedDoubtsCount: number;
+  unreadNotificationsCount: number;
+  isAdmin: boolean;
+  canSyncCloud: boolean;
+  onOpenMigration: () => void;
   isMobileOpen?: boolean;
   onCloseMobile?: () => void;
 }
@@ -40,6 +51,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectTab,
   dueRevisionsCount,
   unresolvedDoubtsCount,
+  unreadNotificationsCount,
+  isAdmin,
+  canSyncCloud,
+  onOpenMigration,
   isMobileOpen,
   onCloseMobile,
 }) => {
@@ -52,6 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     highlight?: boolean;
   }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'classrooms', label: 'Classrooms', icon: Users, highlight: true },
     { id: 'syllabus', label: 'VTU Syllabus', icon: Layers },
     { id: 'study_mode', label: 'Study Mode', icon: BrainCircuit, highlight: true },
     { id: 'gemini', label: 'Dhronisync4 AI Tutor', icon: Bot, highlight: true },
@@ -62,12 +78,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badge: dueRevisionsCount,
       badgeColor: 'bg-emerald-100 text-emerald-800 font-bold',
     },
-    {
-      id: 'exam_prep',
-      label: 'Assessment Reminders',
-      icon: CalendarCheck,
-      highlight: true,
-    },
+    { id: 'exam_prep', label: 'Assessment Reminders', icon: CalendarCheck },
     {
       id: 'doubts',
       label: 'Doubt Tracker',
@@ -76,7 +87,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badgeColor: 'bg-amber-100 text-amber-800 font-bold',
     },
     { id: 'timetable', label: 'Timetable & Plan', icon: CalendarDays },
+    {
+      id: 'notifications',
+      label: 'Notifications',
+      icon: Bell,
+      badge: unreadNotificationsCount,
+      badgeColor: 'bg-rose-100 text-rose-800 font-bold',
+    },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+    ...(isAdmin ? [{ id: 'admin' as ActiveTab, label: 'Admin Console', icon: ShieldCheck, highlight: true }] : []),
+    { id: 'learn_about', label: "What's in App (Video)", icon: Info },
     { id: 'creator', label: 'Creator Profile', icon: User },
   ];
 
@@ -87,7 +107,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Mobile backdrop */}
       {isMobileOpen && (
         <div
           className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-xs lg:hidden"
@@ -100,7 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           isMobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="p-4 space-y-1.5 overflow-y-auto">
+        <div className="p-4 space-y-1 overflow-y-auto">
           <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Navigation
           </div>
@@ -113,7 +132,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 key={item.id}
                 id={`nav-item-${item.id}`}
                 onClick={() => handleItemClick(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-medium transition-all cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-2xl text-sm font-medium transition-all cursor-pointer ${
                   isActive
                     ? 'bg-indigo-50 text-indigo-700 font-semibold border border-indigo-100/80 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -146,8 +165,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
           })}
         </div>
 
-        {/* Bottom Creator Profile Card (Likhith.M.H - strictly no heart symbol) */}
-        <div className="p-4 border-t border-slate-100 space-y-2.5">
+        <div className="p-4 border-t border-slate-100 space-y-2">
+          {canSyncCloud && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenMigration();
+                if (onCloseMobile) onCloseMobile();
+              }}
+              className="w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-center space-x-1.5 cursor-pointer"
+            >
+              <CloudUpload className="w-3.5 h-3.5" />
+              <span>Sync Local Progress</span>
+            </button>
+          )}
+
           <button
             onClick={() => handleItemClick('creator')}
             className={`w-full text-left p-3 rounded-2xl transition-all cursor-pointer ${
@@ -158,15 +190,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <div className="flex items-center justify-between font-bold">
               <div className="flex items-center space-x-2">
-                <span className={`w-2 h-2 rounded-full ${activeTab === 'creator' ? 'bg-emerald-400' : 'bg-emerald-500'}`} />
-                <span className={activeTab === 'creator' ? 'text-white' : 'text-indigo-900'}>Likhith.M.H</span>
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    activeTab === 'creator' ? 'bg-emerald-400' : 'bg-emerald-500'
+                  }`}
+                />
+                <span className={activeTab === 'creator' ? 'text-white' : 'text-indigo-900'}>
+                  Likhith.M.H
+                </span>
               </div>
-              <span className={`text-[10px] font-semibold ${activeTab === 'creator' ? 'text-indigo-200' : 'text-indigo-600'}`}>
+              <span
+                className={`text-[10px] font-semibold ${
+                  activeTab === 'creator' ? 'text-indigo-200' : 'text-indigo-600'
+                }`}
+              >
                 Creator →
               </span>
             </div>
-            <p className={`text-[10px] font-medium mt-0.5 ${activeTab === 'creator' ? 'text-indigo-100' : 'text-indigo-600/80'}`}>
-              AIT Chikkamagaluru • 2025–2026
+            <p
+              className={`text-[10px] font-medium mt-0.5 ${
+                activeTab === 'creator' ? 'text-indigo-100' : 'text-indigo-600/80'
+              }`}
+            >
+              AIT Chikkamagaluru · 2025–2026
             </p>
           </button>
         </div>

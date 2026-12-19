@@ -189,17 +189,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="space-y-7">
       {/* Top Header & Context */}
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-slate-100 pb-6">
-        <div>
-          <div className="flex items-center space-x-2 text-indigo-600 font-bold text-xs uppercase tracking-wider mb-1.5">
-            <GraduationCap className="w-4 h-4" />
-            <span>Adichunchanagiri Institute of Technology (AIT) • VTU 2025–2026</span>
+        <div className="flex items-center gap-4">
+          <div className="hidden sm:flex w-14 h-14 rounded-2xl bg-[#f7f6f2] border border-slate-200/90 overflow-hidden items-center justify-center shadow-xs shrink-0">
+            <img
+              src="/assets/aistudio/image_b7e98fa1.png"
+              alt="Dhronisync4 Logo"
+              className="w-full h-full object-contain"
+            />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Academic Command Center
-          </h1>
-          <p className="text-slate-500 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
-            Semester {activeSemester} • Division: <strong>{profile.branch}</strong>. Student-directed syllabus mastery, automated spaced revision, and official schedules.
-          </p>
+          <div>
+            <div className="flex items-center space-x-2 text-indigo-600 font-bold text-xs uppercase tracking-wider mb-1.5">
+              <GraduationCap className="w-4 h-4" />
+              <span>Adichunchanagiri Institute of Technology (AIT) • VTU 2025–2026</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              Academic Command Center
+            </h1>
+            <p className="text-slate-500 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
+              Semester {activeSemester} • Division: <strong>{profile.branch}</strong>. Student-directed syllabus mastery, automated spaced revision, and official schedules.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
