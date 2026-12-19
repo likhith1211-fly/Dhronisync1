@@ -415,30 +415,32 @@ export function getStoredProfile(): UserProfile {
     const raw = localStorage.getItem(STORAGE_KEYS.PROFILE);
     if (!raw) {
       localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(DEFAULT_PROFILE));
-      return DEFAULT_PROFILE;
+      return { ...DEFAULT_PROFILE };
     }
     const parsed = JSON.parse(raw);
-    if (parsed.name === 'Likki') {
-      parsed.name = '';
-    }
     const allowed: AllowedBranch[] = ['AI/ML', 'CSE-A', 'CSE-B'];
-    if (!allowed.includes(parsed.branch)) {
-      parsed.branch = 'AI/ML';
-    }
-    if (!parsed.college || typeof parsed.college !== 'string' || parsed.college.includes('VTU Affiliated')) {
-      parsed.college = 'Adichunchanagiri Institute of Technology, Chikkamagaluru';
-    }
-    return parsed;
+    const branch: AllowedBranch = allowed.includes(parsed.branch) ? parsed.branch : 'AI/ML';
+    const college =
+      parsed.college && typeof parsed.college === 'string' && !parsed.college.includes('VTU Affiliated')
+        ? parsed.college
+        : 'Adichunchanagiri Institute of Technology, Chikkamagaluru';
+    const activeSemester: 1 | 2 = parsed.activeSemester === 2 ? 2 : 1;
+
+    return {
+      ...DEFAULT_PROFILE,
+      ...parsed,
+      name: typeof parsed.name === 'string' ? parsed.name : '',
+      branch,
+      college,
+      activeSemester,
+    };
   } catch {
-    return DEFAULT_PROFILE;
+    return { ...DEFAULT_PROFILE };
   }
 }
 
 export function saveStoredProfile(profile: UserProfile) {
   try {
-    if (profile.name === 'Likki') {
-      profile.name = '';
-    }
     const allowed: AllowedBranch[] = ['AI/ML', 'CSE-A', 'CSE-B'];
     if (!allowed.includes(profile.branch)) {
       profile.branch = 'AI/ML';

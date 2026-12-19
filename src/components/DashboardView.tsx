@@ -253,10 +253,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="text-xs text-indigo-300">• Beginner Guide</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              About VTU Engineering Academic Hub & How It Works
+              About Dhronisync4 & How It Works
             </h2>
             <p className="text-xs sm:text-sm text-indigo-200 max-w-3xl leading-relaxed">
-              Designed specifically for 1st Year Engineering students at AIT Chikkamagaluru across <strong>AI/ML, CSE-A, and CSE-B</strong> cohorts. All syllabus coverage percentages start strictly at 0% — filling and mastering is 100% in the hands of the student.
+              Dhronisync4 is engineered specifically for 1st Year Engineering students at AIT Chikkamagaluru across <strong>AI/ML, CSE-A, and CSE-B</strong> cohorts. All syllabus coverage percentages start strictly at 0% — filling and mastering is 100% in the hands of the student.
             </p>
           </div>
 

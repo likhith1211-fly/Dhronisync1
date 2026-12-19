@@ -129,6 +129,22 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
     setTimeout(() => setNotesSavedAlert(false), 3000);
   };
 
+  const handleClose = () => {
+    let deltaMinutes = Math.floor(timerSeconds / 60);
+    if (timerSeconds >= 30 && deltaMinutes === 0) {
+      deltaMinutes = 1;
+    }
+    const hasNotesChanged = notesText !== (progress.notes || '');
+    if (deltaMinutes > 0 || hasNotesChanged) {
+      const updated = updateTopicDetails(subtopic.id, {
+        notes: notesText,
+        timeSpentMinutes: (progress.timeSpentMinutes || 0) + deltaMinutes,
+      });
+      onProgressUpdated(updated);
+    }
+    onClose();
+  };
+
   // Handle Ask Gemini
   const handleAskAI = async (mode: string, customPrompt?: string) => {
     setAiLoading(true);
@@ -241,7 +257,7 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
 
             {/* Close */}
             <button
-              onClick={onClose}
+              onClick={handleClose}
               className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-2xl transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />

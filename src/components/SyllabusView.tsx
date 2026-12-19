@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Search,
   CheckCircle2,
@@ -40,6 +40,14 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(
     semesterSubjects[0]?.id || subjects[0]?.id || ''
   );
+
+  useEffect(() => {
+    if (!semesterSubjects.some((s) => s.id === selectedSubjectId)) {
+      if (semesterSubjects.length > 0) {
+        setSelectedSubjectId(semesterSubjects[0].id);
+      }
+    }
+  }, [activeSemester, semesterSubjects, selectedSubjectId]);
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'in_progress' | 'not_started'>('all');

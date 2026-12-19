@@ -62,6 +62,10 @@ export const TimetableCalendarView: React.FC<TimetableCalendarViewProps> = ({
   onUpdateSlotCompletion,
 }) => {
   const [selectedBranch, setSelectedBranch] = useState<AllowedBranch>(activeBranch);
+
+  React.useEffect(() => {
+    setSelectedBranch(activeBranch);
+  }, [activeBranch]);
   const [selectedDay, setSelectedDay] = useState<
     'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
   >('Monday');

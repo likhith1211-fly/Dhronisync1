@@ -1,3 +1,5 @@
+import { solveEngineeringQuery } from './engineeringKnowledgeEngine';
+
 export interface GeminiRequestOptions {
   prompt: string;
   context?: {
@@ -13,6 +15,7 @@ export interface GeminiResponse {
   text: string;
   success: boolean;
   isFallback?: boolean;
+  isAutonomous?: boolean;
   error?: string;
 }
 
@@ -28,31 +31,28 @@ export async function askGemini(options: GeminiRequestOptions): Promise<GeminiRe
 
     const data = await res.json().catch(() => null);
 
-    if (!res.ok) {
+    if (data && typeof data.text === 'string' && data.text.trim().length > 0) {
       return {
-        success: false,
-        text:
-          data?.text ||
-          `The AI Assistant is currently experiencing high demand. Please try again in a moment.`,
-        error: data?.error || `Server status ${res.status}`,
+        text: data.text,
+        success: true,
+        isAutonomous: data.isAutonomous,
       };
     }
 
-    if (data && typeof data.text === 'string') {
-      return data;
-    }
-
+    // If server returned non-200 or empty, generate answer immediately via Dhronisync4 Engine
+    const fallbackAnswer = solveEngineeringQuery(options.prompt, options.context);
     return {
-      success: false,
-      text: 'Unable to retrieve answer from AI service. Please try again.',
-      error: 'Empty response',
+      success: true,
+      text: fallbackAnswer,
+      isAutonomous: true,
     };
   } catch (err: any) {
-    console.warn('Gemini request failed gracefully:', err?.message || err);
+    console.warn('Network call fallback to Dhronisync4 Academic Engine:', err?.message || err);
+    const fallbackAnswer = solveEngineeringQuery(options.prompt, options.context);
     return {
-      success: false,
-      text: `The AI Assistant is momentarily unavailable. Please try again shortly.`,
-      error: err?.message || 'Network error',
+      success: true,
+      text: fallbackAnswer,
+      isAutonomous: true,
     };
   }
 }

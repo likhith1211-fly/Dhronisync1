@@ -48,7 +48,7 @@ import { CreatorView } from './components/CreatorView';
 export default function App() {
   // Main state
   const [profile, setProfile] = useState<UserProfile>(loadUserProfile());
-  const [activeSemester, setActiveSemester] = useState<1 | 2>(profile.currentSemester || 1);
+  const [activeSemester, setActiveSemester] = useState<1 | 2>(profile.activeSemester || 1);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
 
@@ -186,6 +186,19 @@ export default function App() {
   const handleSaveProfile = (newProfile: UserProfile) => {
     setProfile(newProfile);
     saveUserProfile(newProfile);
+    if (newProfile.activeSemester) {
+      setActiveSemester(newProfile.activeSemester);
+    }
+    if (newProfile.branch !== profile.branch) {
+      setTimetable(loadTimetable(newProfile.branch));
+    }
+  };
+
+  const handleSelectSemester = (sem: 1 | 2) => {
+    setActiveSemester(sem);
+    const updated: UserProfile = { ...profile, activeSemester: sem };
+    setProfile(updated);
+    saveUserProfile(updated);
   };
 
   const unresolvedDoubtsCount = doubts.filter((d) => d.status === 'unresolved').length;
@@ -196,7 +209,7 @@ export default function App() {
       <Navbar
         profile={profile}
         activeSemester={activeSemester}
-        onSelectSemester={setActiveSemester}
+        onSelectSemester={handleSelectSemester}
         streakDays={streakDays}
         dueRevisionsCount={dueRevisions.length}
         onOpenRevisions={() => setActiveTab('revisions')}
@@ -346,9 +359,10 @@ export default function App() {
               initialContext={geminiContext}
               onSaveDoubt={handleAddDoubt}
               onSaveNoteToTopic={(subtopicId, note) => {
+                const updated = updateSubtopicProgress(subtopicId, { notes: note });
                 setProgressMap((prev) => ({
                   ...prev,
-                  [subtopicId]: { ...prev[subtopicId], notes: note },
+                  [subtopicId]: updated,
                 }));
               }}
             />

@@ -77,6 +77,14 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
     }
   }, [activeExam?.id]);
 
+  React.useEffect(() => {
+    if (!currentSemesterExams.some((e) => e.id === selectedExamId)) {
+      if (currentSemesterExams.length > 0) {
+        setSelectedExamId(currentSemesterExams[0].id);
+      }
+    }
+  }, [activeSemester, currentSemesterExams, selectedExamId]);
+
   const handleSaveAssessmentSettings = () => {
     if (!activeExam) return;
     const updatedGoals = examGoals.map((g) => {

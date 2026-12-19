@@ -160,7 +160,7 @@ export const RevisionView: React.FC<RevisionViewProps> = ({
               <span className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider">
                 Creator & Student System Guide
               </span>
-              <h2 className="text-lg font-bold text-white">How the VTU Revision Master Algorithm Works</h2>
+              <h2 className="text-lg font-bold text-white">How the Dhronisync4 Revision Algorithm Works</h2>
             </div>
             <span className="text-xs px-3 py-1 bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 rounded-full">
               Hermann Ebbinghaus Memory Model

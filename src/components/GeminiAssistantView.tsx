@@ -82,11 +82,12 @@ export const GeminiAssistantView: React.FC<GeminiAssistantViewProps> = ({
     {
       id: 'welcome',
       sender: 'gemini',
-      text: `Hello and welcome! 👋 I am your dedicated **Engineering AI Academic Assistant** for 1st Year (AI/ML, CSE-A, and CSE-B streams under VTU 2025–2026 Scheme, AIT Chikkamagaluru).
+      text: `Hello and welcome to **Dhronisync4**! 👋 I am your dedicated **Engineering AI Academic Assistant & Tutor** for 1st Year (AI/ML, CSE-A, and CSE-B cohorts, VTU 2025–2026 Scheme, AIT Chikkamagaluru).
 
-**How I can help you:**
-1. **📘 VTU Syllabus Mastery**: Step-by-step calculus proofs, polar curves, C programming memory models, Applied Physics wave equations, and VTU 6–8–10 mark exam questions.
-2. **🚀 Out-of-Syllabus Questions**: Feel free to ask **ANY question** beyond the syllabus—deep learning architectures, transformer attention, LLM internals, competitive programming tricks, computer architecture, or general science doubts. I will answer with full academic rigor, mathematical proofs, and executable code!`,
+**What you can ask me anytime:**
+1. **📘 In-Syllabus Doubts & Proofs**: Step-by-step calculus derivations (radius of curvature, pedal equations, Jacobians), C programming memory & pointers, Applied Physics Schrödinger wave equations & lasers, Basic Electrical KCL/KVL theorems, and CAED projection angles.
+2. **🚀 Out-of-Syllabus & Modern Tech**: Ask ANY question—machine learning models, neural networks, transformer self-attention, competitive programming algorithms, or general science!
+3. **🎯 Exam & Lab Readiness**: Ask for 6–8–10 mark standard VTU questions, formula sheets, or viva-voce lab questions!`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);

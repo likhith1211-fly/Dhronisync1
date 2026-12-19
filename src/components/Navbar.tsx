@@ -64,16 +64,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 text-slate-800 shadow-xs">
       {/* Desktop & Tablet Layout (sm and up) */}
       <div className="hidden sm:flex max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 items-center justify-between">
-        {/* Brand & VTU Identity */}
+        {/* Brand & Identity */}
         <div className="flex items-center space-x-3.5">
           <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-100">
             <GraduationCap className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <span className="font-bold text-lg tracking-tight text-slate-900">VTU Engineering</span>
+              <span className="font-bold text-lg tracking-tight text-slate-900">Dhronisync4</span>
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold border border-indigo-100">
-                2025–2026 Scheme
+                VTU 2025–2026 Scheme
               </span>
             </div>
             <p className="text-xs text-slate-500">AIT Chikkamagaluru • CSE-A, CSE-B & AI/ML</p>
@@ -168,7 +168,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center space-x-1.5">
-                <span className="font-extrabold text-sm text-slate-900 tracking-tight truncate">VTU Hub</span>
+                <span className="font-extrabold text-sm text-slate-900 tracking-tight truncate">Dhronisync4</span>
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 shrink-0">
                   25–26
                 </span>

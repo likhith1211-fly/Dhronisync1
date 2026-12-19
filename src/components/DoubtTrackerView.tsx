@@ -83,7 +83,7 @@ export const DoubtTrackerView: React.FC<DoubtTrackerViewProps> = ({
   const handleAskGeminiToSolve = async (doubt: DoubtItem) => {
     setAiSolvingId(doubt.id);
     const res = await askGemini({
-      prompt: `Please answer and clarify this specific academic doubt for VTU 1st Year Engineering student Likki:
+      prompt: `Please answer and clarify this specific academic doubt for a VTU 1st Year Engineering student:
 "${doubt.question}"
 Topic: ${doubt.topicTitle} in ${doubt.subjectName}.
 Give a clear, definitive, exam-ready explanation with mathematical derivations or code if relevant.`,

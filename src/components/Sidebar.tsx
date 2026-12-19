@@ -54,7 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'syllabus', label: 'VTU Syllabus', icon: Layers },
     { id: 'study_mode', label: 'Study Mode', icon: BrainCircuit, highlight: true },
-    { id: 'gemini', label: 'Gemini AI Tutor', icon: Bot, highlight: true },
+    { id: 'gemini', label: 'Dhronisync4 AI Tutor', icon: Bot, highlight: true },
     {
       id: 'revisions',
       label: 'Revision Schedule',
