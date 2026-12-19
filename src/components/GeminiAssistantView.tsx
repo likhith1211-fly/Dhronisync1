@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Subject, Module, Topic, Subtopic } from '../types';
 import {
-  askGeminiStream,
+  askGemini,
   GeminiCitationSource,
   semanticSearchSyllabus,
   TutorAttachment,
@@ -59,7 +59,6 @@ interface ChatMessage {
   modelName?: string;
   sources?: GeminiCitationSource[];
   attachmentLabel?: string;
-  streaming?: boolean;
 }
 
 export const GeminiAssistantView: React.FC<GeminiAssistantViewProps> = ({
@@ -107,7 +106,7 @@ export const GeminiAssistantView: React.FC<GeminiAssistantViewProps> = ({
       sender: 'gemini',
       text: `### Welcome to Dhronisync4 Peak AI Tutor
 
-Powered by **Gemini 4 Hydrogen** with real-time streaming, stacked **numerator/denominator** mathematical typesetting, optional **Google Search grounding**, and **Multimodal Topic Matching**.
+Powered by **Gemini 4 Hydrogen**, delivering **complete, full-depth answers in one response** with stacked **numerator/denominator** mathematical typesetting, optional **Google Search grounding**, and **Multimodal Topic Matching**.
 
 Ask any engineering derivation, numerical, circuit law, or programming concept—for example:
 $$\\rho = \\frac{\\left[1 + \\left(\\frac{dy}{dx}\\right)^2\\right]^{3/2}}{\\frac{d^2y}{dx^2}}, \\qquad E_n = \\frac{n^2 h^2}{8 m L^2}, \\qquad \\text{Attention}(Q,K,V) = \\text{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)V$$
@@ -173,11 +172,6 @@ Switch between **Fast**, **Balanced**, and **Peak Mastery** anytime above!`,
       attachmentLabel: currentAttachment?.name,
     };
 
-    const aiMsgId = `ai-${Date.now() + 1}`;
-    const placeholderModelLabel = useGoogleSearch
-      ? 'Gemini Helium (Google Search)'
-      : `Gemini 4 Hydrogen (${depthMode === 'fast' ? 'Fast' : depthMode === 'peak' ? 'Peak' : 'Balanced'})`;
-
     const historyPayload = messages
       .filter((m) => m.id !== 'welcome' && !m.isFallback && m.text.trim().length > 0)
       .slice(-6)
@@ -186,80 +180,43 @@ Switch between **Fast**, **Balanced**, and **Peak Mastery** anytime above!`,
         text: m.text,
       }));
 
-    setMessages((prev) => [
-      ...prev,
-      userMsg,
-      {
-        id: aiMsgId,
-        sender: 'gemini',
-        text: '',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        contextTag: selectedSubtopic?.title,
-        modelName: placeholderModelLabel,
-        streaming: true,
-      },
-    ]);
+    setMessages((prev) => [...prev, userMsg]);
     setInputPrompt('');
     setAttachment(null);
     setLoading(true);
 
-    const res = await askGeminiStream(
-      {
-        prompt: promptText,
-        depth: depthMode,
-        useGoogleSearch,
-        history: historyPayload,
-        attachment: currentAttachment || undefined,
-        context: {
-          subject: selectedSubject?.name,
-          module: `Module ${selectedModule?.moduleNumber}: ${selectedModule?.title}`,
-          topic: selectedTopic?.title,
-          subtopic: selectedSubtopic?.title,
-          mode: mode as any,
-        },
+    const res = await askGemini({
+      prompt: promptText,
+      depth: depthMode,
+      useGoogleSearch,
+      history: historyPayload,
+      attachment: currentAttachment || undefined,
+      context: {
+        subject: selectedSubject?.name,
+        module: `Module ${selectedModule?.moduleNumber}: ${selectedModule?.title}`,
+        topic: selectedTopic?.title,
+        subtopic: selectedSubtopic?.title,
+        mode: mode as any,
       },
-      {
-        onMeta: (meta) => {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === aiMsgId
-                ? {
-                    ...m,
-                    modelName: meta.grounded
-                      ? `Gemini (${meta.model} · Google Search)`
-                      : `Gemini (${meta.model} · ${meta.thinkingLevel || depthMode})`,
-                  }
-                : m
-            )
-          );
-        },
-        onChunk: (accumulatedText) => {
-          setMessages((prev) =>
-            prev.map((m) => (m.id === aiMsgId ? { ...m, text: accumulatedText } : m))
-          );
-        },
-      }
-    );
+    });
 
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === aiMsgId
-          ? {
-              ...m,
-              text: res.text,
-              streaming: false,
-              isFallback: res.isFallback,
-              fallbackReason: res.fallbackReason,
-              modelName: res.isFallback
-                ? 'Local Study Reference Fallback (Not Gemini)'
-                : useGoogleSearch
-                ? `Gemini (${res.model || 'gemini-helium'} · Google Search)`
-                : `Gemini (${res.model || 'gemini-4-hydrogen'} · ${res.thinkingLevel || depthMode})`,
-              sources: res.sources,
-            }
-          : m
-      )
-    );
+    const aiMsg: ChatMessage = {
+      id: `ai-${Date.now() + 1}`,
+      sender: 'gemini',
+      text: res.text,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      contextTag: selectedSubtopic?.title,
+      isFallback: res.isFallback,
+      fallbackReason: res.fallbackReason,
+      modelName: res.isFallback
+        ? 'Local Study Reference Fallback (Not Gemini)'
+        : useGoogleSearch
+        ? `Gemini (${res.model || 'gemini-helium'} · Google Search)`
+        : `Gemini (${res.model || 'gemini-4-hydrogen'} · ${res.thinkingLevel || depthMode})`,
+      sources: res.sources,
+    };
+
+    setMessages((prev) => [...prev, aiMsg]);
     setLoading(false);
   };
 
@@ -677,11 +634,6 @@ Switch between **Fast**, **Balanced**, and **Peak Mastery** anytime above!`,
                   <div className="flex items-center justify-between gap-4 text-[10px] opacity-85 pb-1 border-b border-black/10">
                     <span className="font-bold flex items-center gap-1.5">
                       <span>{isUser ? 'You' : msg.modelName || 'Gemini 4 Hydrogen'}</span>
-                      {msg.streaming && (
-                        <span className="text-[10px] text-indigo-600 font-bold animate-pulse">
-                          · Streaming live
-                        </span>
-                      )}
                     </span>
                     <span>{msg.timestamp}</span>
                   </div>
@@ -742,7 +694,7 @@ Switch between **Fast**, **Balanced**, and **Peak Mastery** anytime above!`,
                     </div>
                   )}
 
-                  {!isUser && !msg.streaming && msg.text && (
+                  {!isUser && msg.text && (
                     <div className="pt-2 mt-2 border-t border-slate-200 flex items-center justify-between">
                       <button
                         type="button"
@@ -788,6 +740,12 @@ Switch between **Fast**, **Balanced**, and **Peak Mastery** anytime above!`,
               </div>
             );
           })}
+          {loading && (
+            <div className="flex items-center space-x-3 text-xs text-indigo-700 font-semibold p-4 bg-indigo-50/80 rounded-2xl border border-indigo-200 animate-pulse">
+              <Sparkles className="w-4 h-4 animate-spin text-indigo-600" />
+              <span>Preparing complete full answer &amp; typesetting formulas...</span>
+            </div>
+          )}
           <div ref={chatEndRef} />
         </div>
 

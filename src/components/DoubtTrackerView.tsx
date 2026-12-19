@@ -13,7 +13,7 @@ import {
   Search
 } from 'lucide-react';
 import { DoubtItem, Subject } from '../types';
-import { askGeminiStream } from '../utils/geminiClient';
+import { askGemini } from '../utils/geminiClient';
 import { MathMarkdownRenderer } from './MathMarkdownRenderer';
 
 interface DoubtTrackerViewProps {
@@ -83,7 +83,7 @@ export const DoubtTrackerView: React.FC<DoubtTrackerViewProps> = ({
 
   const handleAskGeminiToSolve = async (doubt: DoubtItem) => {
     setAiSolvingId(doubt.id);
-    const res = await askGeminiStream({
+    const res = await askGemini({
       prompt: `Please answer and clarify this specific academic doubt for a VTU 1st Year Engineering student:
 "${doubt.question}"
 Topic: ${doubt.topicTitle} in ${doubt.subjectName}.

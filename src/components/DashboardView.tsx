@@ -329,7 +329,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="text-sm">3. Assessment Dates & Reminders</span>
               </div>
               <p className="text-slate-300 leading-relaxed">
-                Switch to the new <strong>Assessment Reminders</strong> tab to set dates manually for IA-1, IA-2, SEE, or Lab tests:
+                Switch to the new <strong>Assessment Reminders</strong> tab to set dates manually for IA-1, IA-2, IA-3, SEE, or Lab tests:
               </p>
               <div className="bg-indigo-950/60 p-2.5 rounded-xl border border-indigo-800 text-[11px] text-indigo-200 space-y-1">
                 <div>• <strong>Manual Dates:</strong> Enter scheduled date directly (student/teacher controlled).</div>
@@ -678,7 +678,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="p-3.5 rounded-2xl bg-indigo-800/60 border border-indigo-700/80 flex items-center justify-between">
                 <div>
                   <p className="text-xs font-bold text-white">Assessment Reminders Tab</p>
-                  <p className="text-[11px] text-indigo-300">Set IA-1, IA-2, SEE dates & alert lead time</p>
+                  <p className="text-[11px] text-indigo-300">Set IA-1, IA-2, IA-3, SEE dates & alert lead time</p>
                 </div>
                 <button
                   onClick={onNavigateToExamPrep}

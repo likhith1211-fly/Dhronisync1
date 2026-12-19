@@ -63,7 +63,7 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [newTitle, setNewTitle] = useState<string>('');
   const [newDate, setNewDate] = useState<string>(formatDate(new Date()));
-  const [newType, setNewType] = useState<'IA-1' | 'IA-2' | 'SEE' | 'Lab Internals' | 'Model Exam' | 'Assignment' | 'Custom'>('IA-1');
+  const [newType, setNewType] = useState<'IA-1' | 'IA-2' | 'IA-3' | 'SEE' | 'Lab Internals' | 'Model Exam' | 'Assignment' | 'Custom'>('IA-1');
   const [newNotes, setNewNotes] = useState<string>('');
 
   // Keep edit states in sync when activeExam changes
@@ -121,11 +121,11 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
       reminderDaysBefore: 3,
       notes: newNotes.trim(),
       subjectModules: {
-        '1BMATS101': newType === 'IA-1' ? [1, 2] : newType === 'IA-2' ? [3, 4] : [1, 2, 3, 4, 5],
-        '1BPHYS102': newType === 'IA-1' ? [1, 2] : newType === 'IA-2' ? [3, 4] : [1, 2, 3, 4, 5],
-        '1BEIT105': newType === 'IA-1' ? [1, 2] : newType === 'IA-2' ? [3, 4] : [1, 2, 3, 4, 5],
-        '1BCEDS103': newType === 'IA-1' ? [1, 2] : newType === 'IA-2' ? [3, 4] : [1, 2, 3, 4, 5],
-        '1BESC104A': newType === 'IA-1' ? [1, 2] : newType === 'IA-2' ? [3, 4] : [1, 2, 3, 4, 5],
+        '1BMATS101': newType === 'IA-1' ? [1, 2] : newType === 'IA-2' ? [3, 4] : newType === 'IA-3' ? [5] : [1, 2, 3, 4, 5],
+        '1BPHYS102': newType === 'IA-1' ? [1, 2] : newType === 'IA-2' ? [3, 4] : newType === 'IA-3' ? [5] : [1, 2, 3, 4, 5],
+        '1BEIT105': newType === 'IA-1' ? [1, 2] : newType === 'IA-2' ? [3, 4] : newType === 'IA-3' ? [5] : [1, 2, 3, 4, 5],
+        '1BCEDS103': newType === 'IA-1' ? [1, 2] : newType === 'IA-2' ? [3, 4] : newType === 'IA-3' ? [5] : [1, 2, 3, 4, 5],
+        '1BESC104A': newType === 'IA-1' ? [1, 2] : newType === 'IA-2' ? [3, 4] : newType === 'IA-3' ? [5] : [1, 2, 3, 4, 5],
       },
     };
 
@@ -168,6 +168,8 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
       ? sub.modules.slice(0, 2)
       : activeExam?.type === 'IA-2'
       ? sub.modules.slice(2, 4)
+      : activeExam?.type === 'IA-3'
+      ? sub.modules.slice(4, 5)
       : sub.modules;
 
     targetModules.forEach((m) => {
@@ -216,7 +218,7 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
             Assessment Dates & Reminder Settings
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 max-w-xl mt-1 leading-relaxed">
-            Schedule official Internal Assessments (IA-1, IA-2), SEE, or custom test dates. Readiness % is calculated live from syllabus completion ticks.
+            Schedule official Internal Assessments (IA-1, IA-2, IA-3), SEE, or custom test dates. Readiness % is calculated live from syllabus completion ticks.
           </p>
         </div>
 
@@ -300,6 +302,8 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
                       ? 'Targeting Modules 1 and 2 across all core subjects. VTU IAs carry 50 marks of CIE (Continuous Internal Evaluation).'
                       : activeExam.type === 'IA-2'
                       ? 'Targeting Modules 3 and 4 across all core subjects. Maximize scores to secure your CIE average.'
+                      : activeExam.type === 'IA-3'
+                      ? 'Targeting Module 5 and final CIE preparation across all core subjects. Complete final module topics for peak internal marks.'
                       : 'Semester End Examination (SEE) testing all 5 modules. Requires 40% minimum in SEE and 40% in total.')}
                 </p>
               </div>
@@ -559,6 +563,7 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
                   >
                     <option value="IA-1">IA-1 (Modules 1-2)</option>
                     <option value="IA-2">IA-2 (Modules 3-4)</option>
+                    <option value="IA-3">IA-3 (Module 5)</option>
                     <option value="SEE">SEE (All Modules)</option>
                     <option value="Lab Internals">Lab Internals</option>
                     <option value="Model Exam">Model Exam</option>

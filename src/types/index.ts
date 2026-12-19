@@ -86,7 +86,7 @@ export interface ExamGoal {
   reminderDaysBefore?: number;
   notes?: string;
   semester: 1 | 2;
-  type?: 'IA-1' | 'IA-2' | 'SEE' | 'Lab Internals' | 'Model Exam' | 'Assignment' | 'Custom';
+  type?: 'IA-1' | 'IA-2' | 'IA-3' | 'SEE' | 'Lab Internals' | 'Model Exam' | 'Assignment' | 'Custom';
   targetSubjects?: string[];
   subjectModules?: {
     [subjectId: string]: number[]; // Module numbers included, e.g. [1, 2]

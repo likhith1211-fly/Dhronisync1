@@ -266,7 +266,8 @@ async function startServer() {
       '- ALWAYS write every division, ratio, derivative, partial derivative, probability, and rational expression in stacked LaTeX fraction notation using \\frac{numerator}{denominator} inside $$...$$ (for standalone equations) or $...$ (inline).',
       '- Example: write $$\\rho = \\frac{(1 + y_1^2)^{3/2}}{y_2}$$ and $\\frac{dy}{dx}$ and $$E_n = \\frac{n^2 h^2}{8 m L^2}$$ — NEVER write flat slash division like y1 = dy/dx or (a+b)/(c+d) inside equations.',
       '- Wrap all equations cleanly in $$ ... $$ or $ ... $ so they render with clear horizontal fraction bars (numerator cleanly over denominator).',
-      '- Use concise headings (### / ####), bold key terms, bullet points, and syntax-fenced code blocks when code is requested.',
+      '- Use structured headings (### / ####), bold key terms, bullet points, and syntax-fenced code blocks when code is requested.',
+      '- Provide the COMPLETE, unbroken answer, full derivation, worked calculations, and final boxed formula in one single thorough response—never cut off mid-step or tell the student to ask for a continuation.',
     ].join('\n');
 
     return {
@@ -302,40 +303,55 @@ async function startServer() {
         model: targetModel,
         input: cfg.input,
         system_instruction: cfg.systemInstruction,
-        generation_config: {
-          thinking_level: cfg.thinkingLevel,
-        },
-        ...(cfg.useGoogleSearch ? { tools: [{ type: 'google_search' }] } : {}),
+        ...(targetModel === 'gemini-3.5-flash-lite'
+          ? {}
+          : {
+              generation_config: {
+                thinking_level: cfg.thinkingLevel,
+              },
+            }),
+        ...(cfg.useGoogleSearch && targetModel !== 'gemini-3.5-flash-lite'
+          ? { tools: [{ type: 'google_search' }] }
+          : {}),
         store: false,
       });
     };
 
     try {
-      let usedModel = cfg.modelName;
-      let interaction;
-      try {
-        interaction = await runAskWithRetry(usedModel);
-      } catch (firstErr: unknown) {
-        const msg = firstErr instanceof Error ? firstErr.message : '';
-        if (msg.includes('503') || msg.toLowerCase().includes('high demand')) {
-          await new Promise((r) => setTimeout(r, 450));
-          try {
-            interaction = await runAskWithRetry(usedModel);
-          } catch (secondErr: unknown) {
-            const msg2 = secondErr instanceof Error ? secondErr.message : '';
-            if (
-              usedModel !== 'gemini-helium' &&
-              (msg2.includes('503') || msg2.toLowerCase().includes('high demand'))
-            ) {
-              usedModel = 'gemini-helium';
-              interaction = await runAskWithRetry(usedModel);
-            } else {
-              throw secondErr;
-            }
+      const candidateModels =
+        cfg.modelName === 'gemini-helium'
+          ? ['gemini-helium', 'gemini-3.5-flash-lite']
+          : ['gemini-4-hydrogen', 'gemini-helium', 'gemini-3.5-flash-lite'];
+
+      let usedModel = candidateModels[0];
+      let interaction: Awaited<ReturnType<typeof runAskWithRetry>> | null = null;
+      let lastErr: unknown = null;
+
+      for (const candidate of candidateModels) {
+        usedModel = candidate;
+        try {
+          interaction = await runAskWithRetry(candidate);
+          break;
+        } catch (err: unknown) {
+          lastErr = err;
+          const msg = (err instanceof Error ? err.message : '').toLowerCase();
+          const isTransientOrQuota =
+            msg.includes('503') ||
+            msg.includes('429') ||
+            msg.includes('high demand') ||
+            msg.includes('rate limit') ||
+            msg.includes('quota');
+          if (!isTransientOrQuota) {
+            throw err;
           }
-        } else {
-          throw firstErr;
+          if (msg.includes('503') || msg.includes('high demand')) {
+            await new Promise((r) => setTimeout(r, 350));
+          }
         }
+      }
+
+      if (!interaction) {
+        throw lastErr instanceof Error ? lastErr : new Error('All Gemini models unavailable.');
       }
 
       const text = (interaction.output_text || '').trim();

@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Subject, Module, Topic, Subtopic, TopicProgress } from '../types';
-import { askGeminiStream, TutorDepthMode } from '../utils/geminiClient';
+import { askGemini, TutorDepthMode } from '../utils/geminiClient';
 import { updateSubtopicStatus, updateTopicDetails } from '../utils/storage';
 import { MathMarkdownRenderer } from './MathMarkdownRenderer';
 
@@ -179,27 +179,17 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
     }
 
     try {
-      const resp = await askGeminiStream(
-        {
-          prompt,
-          depth: aiDepth,
-          context: {
-            subject: subject.name,
-            module: `Module ${module.moduleNumber}: ${module.title}`,
-            topic: topic.title,
-            subtopic: subtopic.title,
-            mode: mode as any,
-          },
+      const resp = await askGemini({
+        prompt,
+        depth: aiDepth,
+        context: {
+          subject: subject.name,
+          module: `Module ${module.moduleNumber}: ${module.title}`,
+          topic: topic.title,
+          subtopic: subtopic.title,
+          mode: mode as any,
         },
-        {
-          onMeta: (meta) => {
-            setAiModelLabel(`Gemini (${meta.model} · ${meta.thinkingLevel || aiDepth})`);
-          },
-          onChunk: (accumulatedText) => {
-            setAiResponse(accumulatedText);
-          },
-        }
-      );
+      });
       setAiResponse(resp.text);
       if (resp.isFallback) {
         setAiFallbackReason(resp.fallbackReason || 'Gemini service unavailable');
@@ -391,7 +381,7 @@ export const StudyModeModal: React.FC<StudyModeModalProps> = ({
                 </div>
                 {aiLoading && (
                   <span className="text-xs text-indigo-600 font-semibold animate-pulse">
-                    Streaming...
+                    Generating full answer...
                   </span>
                 )}
               </div>

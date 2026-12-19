@@ -88,7 +88,7 @@ export const CreatorView: React.FC<CreatorViewProps> = ({ onNavigateTab }) => {
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
             <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Academic Focus</span>
             <span className="text-sm font-bold text-emerald-700 mt-0.5 block">Academic Mastery & IA Prep</span>
-            <span className="text-[11px] text-slate-500">CIE Tests (IA-1, IA-2) & SEE</span>
+            <span className="text-[11px] text-slate-500">CIE Tests (IA-1, IA-2, IA-3) & SEE</span>
           </div>
         </div>
       </div>

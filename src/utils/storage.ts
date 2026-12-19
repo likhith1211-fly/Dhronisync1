@@ -129,6 +129,24 @@ const DEFAULT_EXAM_GOALS: ExamGoal[] = [
     }
   },
   {
+    id: 'ia-3',
+    title: 'Internal Assessment 3 (IA-3)',
+    date: '2026-12-05',
+    scheduledDate: '2026-12-05',
+    isReminderSet: true,
+    reminderDaysBefore: 3,
+    notes: 'Covers Module 5 & final CIE revision across all subjects. Mandatory 50 Marks internal test.',
+    semester: 1,
+    type: 'IA-3',
+    subjectModules: {
+      '1BMATS101': [5],
+      '1BPHYS102': [5],
+      '1BEIT105': [5],
+      '1BCEDS103': [5],
+      '1BESC104A': [5],
+    }
+  },
+  {
     id: 'see-1',
     title: 'Semester End Examination (SEE)',
     date: '2026-12-20',
@@ -339,7 +357,27 @@ export function getStoredExamGoals(): ExamGoal[] {
       localStorage.setItem(STORAGE_KEYS.EXAM_GOALS, JSON.stringify(DEFAULT_EXAM_GOALS));
       return DEFAULT_EXAM_GOALS;
     }
-    return JSON.parse(raw);
+    const parsed: ExamGoal[] = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      localStorage.setItem(STORAGE_KEYS.EXAM_GOALS, JSON.stringify(DEFAULT_EXAM_GOALS));
+      return DEFAULT_EXAM_GOALS;
+    }
+    const hasIa3 = parsed.some((g) => g.id === 'ia-3' || g.type === 'IA-3');
+    if (!hasIa3) {
+      const ia3Default = DEFAULT_EXAM_GOALS.find((g) => g.id === 'ia-3');
+      if (ia3Default) {
+        const next = [...parsed];
+        const seeIndex = next.findIndex((g) => g.id === 'see-1' || g.type === 'SEE');
+        if (seeIndex >= 0) {
+          next.splice(seeIndex, 0, ia3Default);
+        } else {
+          next.push(ia3Default);
+        }
+        localStorage.setItem(STORAGE_KEYS.EXAM_GOALS, JSON.stringify(next));
+        return next;
+      }
+    }
+    return parsed;
   } catch {
     return DEFAULT_EXAM_GOALS;
   }
